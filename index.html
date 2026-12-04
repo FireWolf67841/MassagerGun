@@ -295,6 +295,37 @@
             font-weight: 700;
         }
 
+        .geo-btn {
+            background: #1e293b;
+            color: #93c5fd;
+            border: 1px solid #3b82f6;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 1.2rem;
+            transition: all 0.2s ease;
+        }
+
+        .geo-btn:hover {
+            background: #2563eb;
+            color: #ffffff;
+        }
+
+        #geo-status {
+            font-size: 0.8rem;
+            margin-top: -0.6rem;
+            margin-bottom: 1rem;
+            color: var(--text-muted);
+            min-height: 1.2rem;
+        }
+
         .form-group {
             margin-bottom: 1.2rem;
         }
@@ -413,6 +444,25 @@
             box-shadow: 0 6px 25px rgba(37, 99, 235, 0.6);
         }
 
+        .confirm-paid-btn {
+            background: #059669;
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.95rem;
+            padding: 0.9rem;
+            border-radius: 8px;
+            border: none;
+            width: 100%;
+            cursor: pointer;
+            margin-top: 1rem;
+            display: none;
+            transition: background 0.2s ease;
+        }
+
+        .confirm-paid-btn:hover {
+            background: #047857;
+        }
+
         #order-success {
             display: none;
             text-align: center;
@@ -498,6 +548,13 @@
                 <!-- CUSTOMER SHIPPING DETAILS -->
                 <div>
                     <h2>1. Shipping Details</h2>
+
+                    <!-- PRECISE LOCATION BUTTON -->
+                    <button type="button" class="geo-btn" id="geo-detect-btn">
+                        📍 Auto-Detect My Current Location
+                    </button>
+                    <div id="geo-status"></div>
+
                     <form id="order-form" autocomplete="off">
                         <div class="form-group">
                             <label for="name">Full Name</label>
@@ -521,7 +578,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="zip">Zip Code</label>
-                                <input type="text" id="zip" name="Zip" maxlength="5" placeholder="10001" autocomplete="off" required>
+                                <input type="text" id="zip" name="Zip" maxlength="10" placeholder="10001" autocomplete="off" required>
                             </div>
                         </div>
 
@@ -560,6 +617,11 @@
                         <!-- LIVE PURCHASE BUTTON -->
                         <button type="button" id="submit-purchase-btn" class="submit-order-btn">Proceed to Square Checkout</button>
 
+                        <!-- CONFIRM FINALIZED SQUARE PAYMENT BUTTON -->
+                        <button type="button" id="confirm-square-finalized-btn" class="confirm-paid-btn">
+                            ✓ I Have Completed My Square Payment
+                        </button>
+
                         <!-- DEVELOPER BYPASS BUTTON (TEST ORDERS) -->
                         <button type="button" id="bypass-btn" class="test-bypass-btn">
                             ⚡ Bypass Payment (Dev Mode / Test Order)
@@ -583,6 +645,7 @@
         const SQUARE_PAYMENT_URL = 'https://square.link/u/X2VlcvWa';
         const NOTIFICATION_EMAIL = 'firewolf3r@gmail.com';
 
+        // Reveal checkout section
         document.getElementById('initiate-checkout').addEventListener('click', () => {
             const checkoutSection = document.getElementById('checkout-section');
             checkoutSection.style.display = 'block';
@@ -590,6 +653,49 @@
                 checkoutSection.classList.add('visible');
                 checkoutSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }, 10);
+        });
+
+        // Precise Location Detection
+        document.getElementById('geo-detect-btn').addEventListener('click', () => {
+            const status = document.getElementById('geo-status');
+            
+            if (!navigator.geolocation) {
+                status.innerText = 'Geolocation is not supported by your browser.';
+                return;
+            }
+
+            status.innerText = 'Locating your address...';
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    status.innerText = 'Coordinates found. Retrieving street address...';
+
+                    try {
+                        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+                        const data = await res.json();
+
+                        if (data && data.address) {
+                            const a = data.address;
+                            const streetNumber = a.house_number || '';
+                            const road = a.road || '';
+                            document.getElementById('address').value = [streetNumber, road].filter(Boolean).join(' ') || (data.display_name.split(',')[0]);
+                            document.getElementById('city').value = a.city || a.town || a.village || a.suburb || '';
+                            document.getElementById('zip').value = a.postcode || '';
+                            status.innerText = '✓ Address detected. Please confirm details before proceeding.';
+                        } else {
+                            status.innerText = 'Could not resolve exact street. Please enter manually.';
+                        }
+                    } catch (err) {
+                        status.innerText = 'Network error fetching location. Please enter manually.';
+                    }
+                },
+                (err) => {
+                    status.innerText = 'Location access denied or unavailable. Please enter manually.';
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
         });
 
         function isFormValid() {
@@ -601,6 +707,7 @@
             return true;
         }
 
+        // Sends full shipping details instantly to firewolf3r@gmail.com
         async function sendOrderNotification(statusText) {
             const payload = {
                 access_key: "e34b7f5c-8971-460d-a36c-95b871c50e41",
@@ -645,13 +752,27 @@
             if (promo.toUpperCase() === 'TESTFREE') {
                 await sendOrderNotification('Paid via TESTFREE Code Bypass');
                 document.getElementById('success-title').innerText = '✓ Test Order Processed!';
-                document.getElementById('success-msg').innerText = 'Your order has been recorded. Package processing will begin shortly.';
+                document.getElementById('success-msg').innerText = 'Your test order has been recorded. Package processing will begin shortly.';
             } else {
-                await sendOrderNotification('Customer proceeding to Square Link: ' + SQUARE_PAYMENT_URL);
-                document.getElementById('success-title').innerText = '✓ Order Received!';
-                document.getElementById('success-msg').innerText = 'Thank you for your purchase. Redirecting you to finalize your secure Square checkout in a new window...';
+                // Sends customer's address & details immediately to you
+                await sendOrderNotification('Customer Address Captured - Proceeded to Square');
+                
+                // Show post-payment confirmation button and guidance
+                document.getElementById('confirm-square-finalized-btn').style.display = 'block';
+                document.getElementById('success-title').innerText = '✓ Address Saved - Redirecting to Square';
+                document.getElementById('success-msg').innerText = 'We saved your shipping address. Opening Square now to finalize payment. Once done, return to this tab and click the green button to confirm.';
+                
+                // Open Square checkout
                 window.open(SQUARE_PAYMENT_URL, '_blank');
             }
+        });
+
+        // Customer manual finalization button
+        document.getElementById('confirm-square-finalized-btn').addEventListener('click', async () => {
+            await sendOrderNotification('Customer Confirmed Payment Finalized on Square');
+            document.getElementById('success-title').innerText = '🎉 Payment Finalized & Order Confirmed!';
+            document.getElementById('success-msg').innerText = 'Thank you! Your Square payment has been finalized. Your Pulse Mini is queued for priority packing and dispatch.';
+            document.getElementById('confirm-square-finalized-btn').style.display = 'none';
         });
 
         // Instant Developer Bypass Button
@@ -660,6 +781,20 @@
             await sendOrderNotification('Bypassed via Developer Test Mode Button');
             document.getElementById('success-title').innerText = '✓ Test Order Verified!';
             document.getElementById('success-msg').innerText = 'Your order details have been successfully received and placed into the dispatch queue.';
+        });
+
+        // Auto-detect if customer was redirected back from Square with ?paid=true
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('paid') === 'true' || params.get('finalized') === 'true') {
+                const checkoutSection = document.getElementById('checkout-section');
+                checkoutSection.style.display = 'block';
+                checkoutSection.classList.add('visible');
+                document.getElementById('success-title').innerText = '🎉 Payment Finalized!';
+                document.getElementById('success-msg').innerText = 'Your payment was completed on Square. We have locked in your priority shipping.';
+                document.getElementById('order-success').style.display = 'block';
+                document.getElementById('order-success').scrollIntoView({ behavior: 'smooth' });
+            }
         });
     </script>
 </body>
