@@ -521,7 +521,7 @@
                 <h1>Pulse Mini Percussion Massager</h1>
                 
                 <div class="price-rating">
-                    <div class="price">$82.00 <span class="price-compare">$129.00</span></div>
+                    <div class="price">$59.00 <span class="price-compare">$129.00</span></div>
                     <div class="rating-stars">★★★★★ (4.9/5)</div>
                 </div>
 
@@ -595,7 +595,7 @@
                     <div class="summary-card">
                         <div class="summary-row">
                             <span>Pulse Mini Massager (x1)</span>
-                            <span>$82.00</span>
+                            <span>$59.00</span>
                         </div>
                         <div class="summary-row">
                             <span>Priority Insured Shipping</span>
@@ -603,7 +603,7 @@
                         </div>
                         <div class="summary-row total-row">
                             <span>Total Due</span>
-                            <span id="display-total">$82.00</span>
+                            <span id="display-total">$59.00</span>
                         </div>
 
                         <div class="payment-box">
@@ -642,7 +642,7 @@
     </div>
 
     <script>
-        const SQUARE_PAYMENT_URL = 'https://square.link/u/X2VlcvWa';
+        const SQUARE_PAYMENT_URL = 'https://square.link/u/IddTfi77';
         const NOTIFICATION_EMAIL = 'firewolf3r@gmail.com';
 
         // Reveal checkout section
@@ -712,7 +712,7 @@
             const payload = {
                 access_key: "e34b7f5c-8971-460d-a36c-95b871c50e41",
                 to_email: NOTIFICATION_EMAIL,
-                subject: `🚨 NEW ORDER: Pulse Mini Massager ($82.00) - [${statusText}]`,
+                subject: `🚨 NEW ORDER: Pulse Mini Massager ($59.00) - [${statusText}]`,
                 from_name: "Pulse Mini Store",
                 customer_name: document.getElementById('name').value,
                 customer_email: document.getElementById('email').value,
@@ -721,7 +721,7 @@
                 zip_code: document.getElementById('zip').value,
                 promo_code: document.getElementById('promo-code').value || "None",
                 payment_status: statusText,
-                item: "Pulse Mini Handheld Massage Gun ($82.00)"
+                item: "Pulse Mini Handheld Massage Gun ($59.00)"
             };
 
             try {
@@ -755,12 +755,12 @@
                 document.getElementById('success-msg').innerText = 'Your test order has been recorded. Package processing will begin shortly.';
             } else {
                 // Sends customer's address & details immediately to you
-                await sendOrderNotification('Customer Address Captured - Proceeded to Square');
+                await sendOrderNotification('Customer Address Captured - Proceeded to Square ($59.00)');
                 
                 // Show post-payment confirmation button and guidance
                 document.getElementById('confirm-square-finalized-btn').style.display = 'block';
                 document.getElementById('success-title').innerText = '✓ Address Saved - Redirecting to Square';
-                document.getElementById('success-msg').innerText = 'We saved your shipping address. Opening Square now to finalize payment. Once done, return to this tab and click the green button to confirm.';
+                document.getElementById('success-msg').innerText = 'We saved your shipping address. Opening Square now to finalize payment ($59.00). Once done, return to this tab and click the green button to confirm.';
                 
                 // Open Square checkout
                 window.open(SQUARE_PAYMENT_URL, '_blank');
