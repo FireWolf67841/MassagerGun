@@ -444,6 +444,13 @@
             box-shadow: 0 6px 25px rgba(37, 99, 235, 0.6);
         }
 
+        .submit-order-btn:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
         .confirm-paid-btn {
             background: #059669;
             color: #fff;
@@ -649,7 +656,6 @@
         let abandonmentTimer = null;
         let orderFinalized = false;
 
-        // Reveal checkout section
         document.getElementById('initiate-checkout').addEventListener('click', () => {
             const checkoutSection = document.getElementById('checkout-section');
             checkoutSection.style.display = 'block';
@@ -659,7 +665,6 @@
             }, 10);
         });
 
-        // Precise Location Detection
         document.getElementById('geo-detect-btn').addEventListener('click', () => {
             const status = document.getElementById('geo-status');
             
@@ -711,96 +716,90 @@
             return true;
         }
 
-        // Generic sender helper with fallback logging
         async function sendEmailNotification(subject, statusText) {
-            const customerName = document.getElementById('name').value || localStorage.getItem('last_customer_name') || 'Unknown';
-            const customerEmail = document.getElementById('email').value || localStorage.getItem('last_customer_email') || 'Unknown';
-            const shippingAddress = document.getElementById('address').value || localStorage.getItem('last_shipping_address') || 'Unknown';
-            const city = document.getElementById('city').value || localStorage.getItem('last_city') || 'Unknown';
-            const zip = document.getElementById('zip').value || localStorage.getItem('last_zip') || 'Unknown';
+            const customerName = document.getElementById('name').value || localStorage.getItem('last_customer_name') || 'Customer';
+            const customerEmail = document.getElementById('email').value || localStorage.getItem('last_customer_email') || 'N/A';
+            const shippingAddress = document.getElementById('address').value || localStorage.getItem('last_shipping_address') || 'N/A';
+            const city = document.getElementById('city').value || localStorage.getItem('last_city') || 'N/A';
+            const zip = document.getElementById('zip').value || localStorage.getItem('last_zip') || 'N/A';
 
-            // Save details to localStorage so 10-min abandonment email has data even if page reloads
             localStorage.setItem('last_customer_name', customerName);
             localStorage.setItem('last_customer_email', customerEmail);
             localStorage.setItem('last_shipping_address', shippingAddress);
             localStorage.setItem('last_city', city);
             localStorage.setItem('last_zip', zip);
 
-            const payload = {
-                access_key: WEB3FORMS_ACCESS_KEY,
-                to_email: NOTIFICATION_EMAIL,
-                subject: subject,
-                from_name: "Pulse Mini Store",
-                customer_name: customerName,
-                customer_email: customerEmail,
-                shipping_address: shippingAddress,
-                city: city,
-                zip_code: zip,
-                payment_status: statusText,
-                item: "Pulse Mini Handheld Massage Gun ($59.00)"
-            };
+            const formData = new FormData();
+            formData.append('access_key', WEB3FORMS_ACCESS_KEY);
+            formData.append('subject', subject);
+            formData.append('from_name', 'Pulse Mini Store');
+            formData.append('Customer Name', customerName);
+            formData.append('Customer Email', customerEmail);
+            formData.append('Shipping Address', shippingAddress);
+            formData.append('City', city);
+            formData.append('Zip Code', zip);
+            formData.append('Status', statusText);
+            formData.append('Item Purchased', 'Pulse Mini Handheld Massage Gun ($59.00)');
 
             try {
                 const response = await fetch('https://api.web3forms.com/submit', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
+                    body: formData
                 });
-                const resJson = await response.json();
-                if (!resJson.success) {
-                    console.error('Email failed. Please verify your Web3Forms access key:', resJson.message);
-                }
+                const result = await response.json();
+                return result.success;
             } catch (err) {
-                console.warn('Network error while dispatching notification:', err);
+                console.error('Email notification dispatch error:', err);
+                return false;
             }
         }
 
-        // Live Purchase Button
         document.getElementById('submit-purchase-btn').addEventListener('click', async () => {
             if (!isFormValid()) return;
 
             const promo = document.getElementById('promo-code').value.trim();
 
             if (promo.toUpperCase() === 'TESTFREE') {
-                await sendEmailNotification('⚡ TEST ORDER COMPLETED: Pulse Mini ($0.00)', 'Paid via TESTFREE Bypass');
+                await sendEmailNotification('⚡ TEST ORDER: Pulse Mini ($0.00)', 'Paid via TESTFREE Bypass');
                 document.getElementById('success-title').innerText = '✓ Test Order Processed!';
                 document.getElementById('success-msg').innerText = 'Your test order has been recorded. Package processing will begin shortly.';
                 document.getElementById('order-success').style.display = 'block';
                 return;
             }
 
-            // 1. Send immediate address & details notification
+            const btn = document.getElementById('submit-purchase-btn');
+            btn.innerText = 'Saving Address & Dispatching Alert...';
+            btn.disabled = true;
+
+            // Wait for Web3Forms server confirmation before triggering window redirect
             await sendEmailNotification(
                 '📍 NEW ADDRESS CAPTURED: Customer Heading to Square ($59.00)',
-                'Address details captured. Buyer redirected to Square.'
+                'Customer filled shipping address and has been redirected to Square checkout.'
             );
 
-            // Display UI updates
+            btn.innerText = 'Proceed to Square Checkout';
+            btn.disabled = false;
+
             document.getElementById('confirm-square-finalized-btn').style.display = 'block';
             document.getElementById('success-title').innerText = '✓ Address Saved - Redirecting to Square';
             document.getElementById('success-msg').innerText = 'We saved your shipping address. Opening Square now to finalize payment ($59.00). Once done, return to this tab and click the green button to confirm.';
             document.getElementById('order-success').style.display = 'block';
             document.getElementById('order-success').scrollIntoView({ behavior: 'smooth' });
 
-            // 2. Start 10-Minute Abandonment Watcher (600,000 ms)
+            // 10-Minute Abandonment Alert
             if (abandonmentTimer) clearTimeout(abandonmentTimer);
             abandonmentTimer = setTimeout(async () => {
                 if (!orderFinalized) {
                     await sendEmailNotification(
                         '⚠️ PAYMENT NOT COMPLETED: Buyer Abandoned Checkout (Pulse Mini Massager)',
-                        'Customer entered their address 10 minutes ago but never finalized the Square payment.'
+                        'Customer entered shipping details 10 minutes ago but never finalized payment.'
                     );
                 }
             }, 10 * 60 * 1000);
 
-            // Open Square checkout
             window.open(SQUARE_PAYMENT_URL, '_blank');
         });
 
-        // 3. Buyer Confirms Payment Complete
         document.getElementById('confirm-square-finalized-btn').addEventListener('click', async () => {
             orderFinalized = true;
             if (abandonmentTimer) clearTimeout(abandonmentTimer);
@@ -815,7 +814,6 @@
             document.getElementById('confirm-square-finalized-btn').style.display = 'none';
         });
 
-        // Developer Test Mode Bypass
         document.getElementById('bypass-btn').addEventListener('click', async () => {
             if (!isFormValid()) return;
             orderFinalized = true;
@@ -826,7 +824,6 @@
             document.getElementById('order-success').style.display = 'block';
         });
 
-        // Auto-finalize if redirected back from Square with ?paid=true
         window.addEventListener('DOMContentLoaded', async () => {
             const params = new URLSearchParams(window.location.search);
             if (params.get('paid') === 'true' || params.get('finalized') === 'true') {
